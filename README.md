@@ -4,6 +4,10 @@
 
 C# / WPF 版: [dekunocode/code-konpo-kun](https://github.com/dekunocode/code-konpo-kun)
 
+## 画面
+
+![コード梱包くん（Rust版）の画面](assets/screenshot.png)
+
 ## 主な機能
 
 - 複数のフォルダを追加し、フォルダ構成とソースコードをまとめて出力
