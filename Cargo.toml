@@ -1,0 +1,37 @@
+[package]
+name = "code-konpo-kun"
+version = "1.4.1"
+edition = "2024"
+authors = ["dekunocode"]
+license = "MIT"
+description = "コード梱包くん (Project2Prompt) - Rust + GPUI 版"
+readme = "README.md"
+
+[dependencies]
+async-channel = "2.5"
+encoding_rs = "0.8"
+globset = "0.4"
+gpui-kit = "1.0.0"
+raw-window-handle = "0.6"
+rayon = "1.12"
+regex = "1"
+rfd = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_repr = "0.1"
+
+[dependencies.windows]
+version = "0.62"
+features = [
+  "Win32_Foundation",
+  "Win32_System_LibraryLoader",
+  "Win32_UI_WindowsAndMessaging",
+]
+
+[build-dependencies]
+embed-resource = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

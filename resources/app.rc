@@ -1,0 +1,33 @@
+#pragma code_page(65001)
+#include <winver.h>
+
+1 ICON "../assets/app-icon.ico"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,4,1,0
+ PRODUCTVERSION 1,4,1,0
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041104B0"
+        BEGIN
+            VALUE "CompanyName", "dekunocode"
+            VALUE "FileDescription", "コード梱包くん (Project2Prompt)"
+            VALUE "FileVersion", "1.4.1.0"
+            VALUE "InternalName", "code-konpo-kun.exe"
+            VALUE "LegalCopyright", "Copyright (c) 2026 dekunocode"
+            VALUE "OriginalFilename", "code-konpo-kun.exe"
+            VALUE "ProductName", "コード梱包くん"
+            VALUE "ProductVersion", "1.4.1.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0411, 1200
+    END
+END
