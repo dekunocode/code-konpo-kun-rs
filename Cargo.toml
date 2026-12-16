@@ -1,6 +1,6 @@
 [package]
 name = "code-konpo-kun"
-version = "1.4.1"
+version = "1.4.2"
 edition = "2024"
 authors = ["dekunocode"]
 license = "MIT"
@@ -20,7 +20,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_repr = "0.1"
 
-[dependencies.windows]
+[target.'cfg(windows)'.dependencies.windows]
 version = "0.62"
 features = [
   "Win32_Foundation",

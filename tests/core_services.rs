@@ -840,3 +840,89 @@ fn safe_io_atomic_single_and_multipart_save_and_rollback() {
         assert!(!name.ends_with(".bak"), "leftover bak: {name}");
     }
 }
+
+
+#[test]
+fn secret_summary_counts_findings_per_category_in_order() {
+    use code_konpo_kun::models::{ProjectFile, SecretFinding};
+    use std::path::PathBuf;
+
+    let file = ProjectFile {
+        project_name: "demo".to_string(),
+        full_path: PathBuf::from("demo/.env"),
+        relative_path: ".env".to_string(),
+        content: String::new(),
+        size: 0,
+        line_count: 1,
+        secret_findings: vec![
+            SecretFinding {
+                start: 0,
+                len: 10,
+                description: "API Key".to_string(),
+            },
+            SecretFinding {
+                start: 20,
+                len: 10,
+                description: "AWS Access Key".to_string(),
+            },
+            SecretFinding {
+                start: 40,
+                len: 10,
+                description: "API Key".to_string(),
+            },
+        ],
+        is_selected: true,
+    };
+
+    assert_eq!(file.secret_summary(), "API Key (2件)、AWS Access Key (1件)");
+}
+
+#[test]
+fn project_scanner_sorts_files_by_project_and_relative_path() {
+    let tmp = TempDir::new("scanner_sort");
+    fs::create_dir_all(tmp.path.join("sub")).unwrap();
+    fs::write(tmp.path.join("z_file.py"), "print('z')\n").unwrap();
+    fs::write(tmp.path.join("a_file.py"), "print('a')\n").unwrap();
+    fs::write(tmp.path.join("sub/b_file.py"), "print('b')\n").unwrap();
+
+    let cancel = AtomicBool::new(false);
+    let result = scan_projects(
+        &[tmp.path.clone()],
+        &AppSettings::default(),
+        &cancel,
+        |_| {},
+    )
+    .expect("scan should succeed");
+
+    let rels: Vec<&str> = result
+        .files
+        .iter()
+        .map(|f| f.relative_path.as_str())
+        .collect();
+    assert_eq!(rels, vec!["a_file.py", "sub/b_file.py", "z_file.py"]);
+}
+
+#[test]
+fn normalize_folder_path_strips_trailing_slash_cross_platform() {
+    use code_konpo_kun::scanner::{normalize_folder_path, path_identity_key};
+    use std::path::Path;
+
+    let tmp = TempDir::new("norm_path");
+    let with_slash = format!("{}/", tmp.path.display());
+    let norm = normalize_folder_path(Path::new(&with_slash));
+    assert_eq!(norm, normalize_folder_path(&tmp.path));
+
+    #[cfg(not(windows))]
+    {
+        let literal_backslash = Path::new(r"/tmp/folder_with_backslash\");
+        assert_eq!(normalize_folder_path(literal_backslash), literal_backslash);
+    }
+
+    let a = path_identity_key(Path::new("/tmp/Demo"));
+    let b = path_identity_key(Path::new("/tmp/demo"));
+    if cfg!(any(windows, target_os = "macos")) {
+        assert_eq!(a, b);
+    } else {
+        assert_ne!(a, b);
+    }
+}

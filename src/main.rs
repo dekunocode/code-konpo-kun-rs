@@ -12,7 +12,31 @@ use crate::assets::AppAssets;
 use crate::ui::main_view::MainView;
 use crate::win32::{apply_window_icon, extract_hwnd};
 
-gpui_kit::actions!(code_konpo_kun, [Refresh]);
+gpui_kit::actions!(
+    code_konpo_kun,
+    [
+        Refresh,
+        Generate,
+        CopyOutput,
+        SaveOutput,
+        ToggleSettings,
+        EscapeAction,
+    ]
+);
+
+#[cfg(target_os = "macos")]
+macro_rules! primary_shortcut {
+    ($key:literal) => {
+        concat!("cmd-", $key)
+    };
+}
+
+#[cfg(not(target_os = "macos"))]
+macro_rules! primary_shortcut {
+    ($key:literal) => {
+        concat!("ctrl-", $key)
+    };
+}
 
 fn main() {
     gpui_kit::application()
@@ -22,8 +46,16 @@ fn main() {
             gpui_kit::component::set_locale("ja");
             Theme::change(ThemeMode::Light, None, cx);
             Theme::update(cx, |theme| {
-                theme.font_family = "Yu Gothic UI".into();
-                theme.mono_font_family = "Cascadia Mono".into();
+                #[cfg(windows)]
+                {
+                    theme.font_family = "Yu Gothic UI".into();
+                    theme.mono_font_family = "Cascadia Mono".into();
+                }
+                #[cfg(target_os = "macos")]
+                {
+                    theme.font_family = "Hiragino Sans".into();
+                    theme.mono_font_family = "Menlo".into();
+                }
                 theme.colors.primary = rgb(0x303F9F).into();
                 theme.colors.primary_hover = rgb(0x3949AB).into();
                 theme.colors.primary_active = rgb(0x283593).into();
@@ -34,7 +66,14 @@ fn main() {
                 theme.colors.button_primary_foreground = rgb(0xFFFFFF).into();
             });
 
-            cx.bind_keys([KeyBinding::new("f5", Refresh, None)]);
+            cx.bind_keys([
+                KeyBinding::new("f5", Refresh, None),
+                KeyBinding::new(primary_shortcut!("enter"), Generate, None),
+                KeyBinding::new(primary_shortcut!("shift-c"), CopyOutput, None),
+                KeyBinding::new(primary_shortcut!("s"), SaveOutput, None),
+                KeyBinding::new(primary_shortcut!(","), ToggleSettings, None),
+                KeyBinding::new("escape", EscapeAction, None),
+            ]);
 
             let mut width = 1200.0f32;
             let mut height = 700.0f32;

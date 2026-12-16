@@ -20,10 +20,21 @@ pub enum ScanError {
 pub fn normalize_folder_path(path: &Path) -> PathBuf {
     let abs = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let mut s = abs.to_string_lossy().to_string();
-    while s.len() > 3 && (s.ends_with('\\') || s.ends_with('/')) {
+    let min_len = if cfg!(windows) { 3 } else { 1 };
+    while s.len() > min_len && s.chars().last().is_some_and(std::path::is_separator) {
         s.pop();
     }
     PathBuf::from(s)
+}
+
+/// OS のファイルシステム特性に合わせてパス同一性比較用のキーを返します。
+pub fn path_identity_key(path: &Path) -> String {
+    let s = path.to_string_lossy();
+    if cfg!(any(windows, target_os = "macos")) {
+        s.to_ascii_lowercase()
+    } else {
+        s.into_owned()
+    }
 }
 
 pub fn scan_projects(
@@ -39,7 +50,7 @@ pub fn scan_projects(
             continue;
         }
         let full = normalize_folder_path(raw);
-        let key = full.to_string_lossy().to_ascii_lowercase();
+        let key = path_identity_key(&full);
         if seen_roots.insert(key) {
             distinct_roots.push(full);
         }
@@ -193,6 +204,19 @@ pub fn scan_projects(
             });
         }
     }
+
+    files.sort_by(|a, b| {
+        a.project_name
+            .to_ascii_lowercase()
+            .cmp(&b.project_name.to_ascii_lowercase())
+            .then_with(|| a.project_name.cmp(&b.project_name))
+            .then_with(|| {
+                a.relative_path
+                    .to_ascii_lowercase()
+                    .cmp(&b.relative_path.to_ascii_lowercase())
+            })
+            .then_with(|| a.relative_path.cmp(&b.relative_path))
+    });
 
     Ok(ScanResult {
         root_paths: valid_roots,

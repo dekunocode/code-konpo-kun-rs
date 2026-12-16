@@ -1,6 +1,6 @@
 # コード梱包くん（Rust + GPUI）
 
-プロジェクト内のソースコードをまとめ、AIチャットに渡しやすいテキストとして出力する Windows 向けデスクトップアプリです。C# / WPF 版とは別の Rust 実装です。
+プロジェクト内のソースコードをまとめ、AIチャットに渡しやすいテキストとして出力する Windows / macOS / Linux 向けデスクトップアプリです。C# / WPF 版とは別の Rust 実装です。
 
 C# / WPF 版: [dekunocode/code-konpo-kun](https://github.com/dekunocode/code-konpo-kun)
 
@@ -13,12 +13,24 @@ C# / WPF 版: [dekunocode/code-konpo-kun](https://github.com/dekunocode/code-kon
 - 複数のフォルダを追加し、フォルダ構成とソースコードをまとめて出力
 - C#、VB.NET、VB6、Python、Java、Go、C/C++ のプロジェクトを判定
 - `bin`、`obj`、`.git`、`target` などの生成物を除外し、ツリーや一覧から対象ファイルを選択
+- ファイル一覧のパス検索と並べ替え、生成済みプレビューへのファイル単位ジャンプ
 - API キーやパスワードらしい文字列のマスク、機密ファイルの除外
 - コメントや `#region` の除去、行番号の付加などの出力設定
-- Markdown / プレーンテキストでの生成、プレビュー、クリップボードへのコピー、ファイル保存
-- 推定トークン数の上限に応じた分割保存
+- Markdown / プレーンテキストでの生成、折り返しプレビュー、クリップボードへのコピー、ファイル保存
+- 推定トークン数の上限に応じた分割保存と、パート別プレビュー・コピー
 - UTF-8 と Shift-JIS のソースコードを読み込み
-- C# / WPF 版と `%LOCALAPPDATA%\Project2Prompt\settings.json` の設定を共有
+- Windows では C# / WPF 版と `%LOCALAPPDATA%\Project2Prompt\settings.json` の設定を共有。macOS / Linux では各OSの設定ディレクトリを使用
+
+### キーボードショートカット
+
+| 操作 | Windows / Linux | macOS |
+| --- | --- | --- |
+| 更新 | `F5` | `F5` |
+| 生成 | `Ctrl+Enter` | `⌘+Enter` |
+| コピー | `Ctrl+Shift+C` | `⌘+Shift+C` |
+| 保存 | `Ctrl+S` | `⌘+S` |
+| 設定の開閉 | `Ctrl+,` | `⌘+,` |
+| 設定を閉じる／処理をキャンセル | `Esc` | `Esc` |
 
 ## ダウンロードと使い方
 
@@ -37,14 +49,14 @@ C# / WPF 版: [dekunocode/code-konpo-kun](https://github.com/dekunocode/code-kon
 
 ## ソースからビルド
 
-Windows、Rust stable toolchain、Visual Studio Build Tools（MSVC C++ ビルドツールと Windows SDK）が必要です。
+Rust stable toolchain と各OSのネイティブ開発ツールが必要です。Windows では Visual Studio Build Tools（MSVC C++ ビルドツールと Windows SDK）、macOS では Xcode と Metal shader tools、Linux では Fontconfig、Wayland / X11、Vulkan など GPUI の開発ライブラリと対応するグラフィックスドライバーが必要です。詳細は [GPUI Linux の依存関係](https://gpui.rs/docs/platforms/linux/) を参照してください。
 
-```powershell
+```sh
 cargo test --locked
-cargo build --release
+cargo build --release --locked
 ```
 
-実行ファイルは `target\release\code-konpo-kun.exe` に生成されます。
+実行ファイルは `target/release/` に生成されます（Windows は `code-konpo-kun.exe`）。
 
 ## ライセンス
 

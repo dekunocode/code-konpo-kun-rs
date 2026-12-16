@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -195,14 +195,21 @@ impl ProjectFile {
     }
 
     pub fn secret_summary(&self) -> String {
-        let mut seen = BTreeSet::new();
-        let mut items = Vec::new();
+        let mut counts: HashMap<&str, usize> = HashMap::new();
+        let mut order: Vec<&str> = Vec::new();
         for f in &self.secret_findings {
-            if seen.insert(f.description.as_str()) {
-                items.push(f.description.as_str());
-            }
+            let desc = f.description.as_str();
+            let entry = counts.entry(desc).or_insert_with(|| {
+                order.push(desc);
+                0
+            });
+            *entry += 1;
         }
-        items.join("、")
+        order
+            .into_iter()
+            .map(|desc| format!("{desc} ({}件)", counts[desc]))
+            .collect::<Vec<_>>()
+            .join("、")
     }
 }
 
@@ -308,6 +315,7 @@ pub struct ProjectStatistics {
     pub total_lines: usize,
     pub total_characters: usize,
     pub estimated_tokens: usize,
+    pub output_estimated_tokens: usize,
     pub output_bytes: usize,
     pub output_parts: usize,
     pub largest_file: String,
@@ -322,6 +330,7 @@ impl Default for ProjectStatistics {
             total_lines: 0,
             total_characters: 0,
             estimated_tokens: 0,
+            output_estimated_tokens: 0,
             output_bytes: 0,
             output_parts: 0,
             largest_file: "-".to_string(),

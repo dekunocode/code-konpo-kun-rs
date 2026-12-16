@@ -7863,7 +7863,7 @@ SOFTWARE.
 ### MIT License
 
 Used by:
-- [code-konpo-kun 1.4.1](https://crates.io/crates/code-konpo-kun)
+- [code-konpo-kun 1.4.2](https://crates.io/crates/code-konpo-kun)
 
 MIT License
 
