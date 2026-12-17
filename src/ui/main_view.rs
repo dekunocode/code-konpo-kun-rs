@@ -1086,14 +1086,20 @@ impl MainView {
                         view.has_generated_output = true;
                         view.update_statistics();
                         view.persist_settings_background();
+                        let tokens = format_number(view.statistics.output_estimated_tokens);
                         view.status_message = if view.output_parts.len() > 1 {
                             format!(
-                                "{} ファイルを生成しました（保存すると {} ファイルに分かれます）",
+                                "{} ファイルを生成しました（約 {} トークン・保存時 {} 分割）",
                                 format_number(selected_count),
+                                tokens,
                                 view.output_parts.len()
                             )
                         } else {
-                            format!("{} ファイルを生成しました", format_number(selected_count))
+                            format!(
+                                "{} ファイルを生成しました（約 {} トークン）",
+                                format_number(selected_count),
+                                tokens
+                            )
                         };
                     }
                     _ => {
@@ -2787,7 +2793,6 @@ impl MainView {
     fn render_stats_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let s = &self.statistics;
-        let warning_count = self.scan_warnings.len();
         let has_generated = self.has_generated_output;
 
         let (token_label, token_value, token_tooltip): (&'static str, String, SharedString) =
@@ -2862,45 +2867,7 @@ impl MainView {
                                             .text_color(theme.muted_foreground)
                                             .truncate()
                                             .child("除外ファイル"),
-                                    )
-                                    .when(warning_count > 0, |this| {
-                                        this.child(
-                                            div()
-                                                .id("btn-scan-warnings")
-                                                .cursor_pointer()
-                                                .px(px(5.0))
-                                                .py(px(0.5))
-                                                .rounded(px(8.0))
-                                                .bg(rgba(0xF57C0024))
-                                                .hover(|s| s.bg(rgba(0xF57C0040)))
-                                                .flex()
-                                                .items_center()
-                                                .gap(px(2.0))
-                                                .tooltip(move |window, cx| {
-                                                    Tooltip::new(format!(
-                                                        "スキャン警告 {warning_count} 件を確認"
-                                                    ))
-                                                    .build(window, cx)
-                                                })
-                                                .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.is_settings_open = false;
-                                                    this.is_warnings_open = !this.is_warnings_open;
-                                                    cx.notify();
-                                                }))
-                                                .child(
-                                                    Icon::new(AssetIconName::ShieldAlert)
-                                                        .with_size(px(11.0))
-                                                        .text_color(rgb(0xE65100)),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .text_size(px(10.0))
-                                                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
-                                                        .text_color(rgb(0xE65100))
-                                                        .child(format!("{warning_count}")),
-                                                ),
-                                        )
-                                    }),
+                                    ),
                             )
                             .child(
                                 div()
@@ -2990,6 +2957,13 @@ impl MainView {
 
     fn render_action_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
+        let warning_count = self.scan_warnings.len();
+        let is_ready_to_copy = self.has_generated_output;
+        let generate_label = if !self.has_generated_output && self.last_document.is_some() {
+            "再生成"
+        } else {
+            "生成"
+        };
         let copy_label = match self.selected_preview_part {
             Some(idx) if self.has_generated_output && self.output_parts.len() > 1 => {
                 format!("Part {} をコピー", idx + 1)
@@ -3017,6 +2991,45 @@ impl MainView {
                     .gap(px(10.0))
                     .when(self.is_busy, |this| {
                         this.child(Spinner::new().small().color(rgb(0x303F9F).into()))
+                    })
+                    .when(warning_count > 0, |this| {
+                        this.child(
+                            div()
+                                .id("btn-scan-warnings")
+                                .flex_shrink_0()
+                                .cursor_pointer()
+                                .px(px(7.0))
+                                .py(px(2.0))
+                                .rounded(px(10.0))
+                                .bg(rgba(0xF57C0024))
+                                .hover(|s| s.bg(rgba(0xF57C0040)))
+                                .flex()
+                                .items_center()
+                                .gap(px(4.0))
+                                .tooltip(move |window, cx| {
+                                    Tooltip::new(format!(
+                                        "スキャン警告 {warning_count} 件を確認"
+                                    ))
+                                    .build(window, cx)
+                                })
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.is_settings_open = false;
+                                    this.is_warnings_open = !this.is_warnings_open;
+                                    cx.notify();
+                                }))
+                                .child(
+                                    Icon::new(AssetIconName::ShieldAlert)
+                                        .with_size(px(12.0))
+                                        .text_color(rgb(0xE65100)),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(11.0))
+                                        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+                                        .text_color(rgb(0xE65100))
+                                        .child(format!("警告 {warning_count}")),
+                                ),
+                        )
                     })
                     .child(
                         div()
@@ -3076,9 +3089,8 @@ impl MainView {
                                 this.toggle_settings(cx);
                             })),
                     )
-                    .child(
-                        Button::new("btn-copy")
-                            .outline()
+                    .child({
+                        let btn = Button::new("btn-copy")
                             .icon(Icon::new(IconName::Copy).with_size(px(15.0)))
                             .label(copy_label)
                             .tooltip(format!(
@@ -3087,8 +3099,13 @@ impl MainView {
                             .disabled(!self.can_use_output())
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.copy_output(cx);
-                            })),
-                    )
+                            }));
+                        if is_ready_to_copy {
+                            btn.primary()
+                        } else {
+                            btn.outline()
+                        }
+                    })
                     .child(
                         Button::new("btn-save")
                             .outline()
@@ -3112,19 +3129,21 @@ impl MainView {
                         )
                     })
                     .when(!self.is_busy, |this| {
-                        this.child(
-                            Button::new("btn-generate")
-                                .primary()
-                                .icon(Icon::new(AssetIconName::Package).with_size(px(15.0)))
-                                .label("生成")
-                                .tooltip(format!(
-                                    "選択したファイルからプロンプトを生成します ({PRIMARY_MOD}Enter)"
-                                ))
-                                .disabled(!self.can_generate())
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.start_generate(cx);
-                                })),
-                        )
+                        let btn = Button::new("btn-generate")
+                            .icon(Icon::new(AssetIconName::Package).with_size(px(15.0)))
+                            .label(generate_label)
+                            .tooltip(format!(
+                                "選択したファイルからプロンプトを生成します ({PRIMARY_MOD}Enter)"
+                            ))
+                            .disabled(!self.can_generate())
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.start_generate(cx);
+                            }));
+                        this.child(if is_ready_to_copy {
+                            btn.outline()
+                        } else {
+                            btn.primary()
+                        })
                     }),
             )
     }
