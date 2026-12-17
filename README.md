@@ -17,6 +17,7 @@ C# / WPF 版: [dekunocode/code-konpo-kun](https://github.com/dekunocode/code-kon
 - API キーやパスワードらしい文字列のマスク、機密ファイルの除外
 - コメントや `#region` の除去、行番号の付加などの出力設定
 - Markdown / プレーンテキストでの生成、折り返しプレビュー、クリップボードへのコピー、ファイル保存
+- コピー・保存の結果をアクションバーのフィードバックバッジで表示
 - 推定トークン数の上限に応じた分割保存と、パート別プレビュー・コピー
 - UTF-8 と Shift-JIS のソースコードを読み込み
 - Windows では C# / WPF 版と `%LOCALAPPDATA%\Project2Prompt\settings.json` の設定を共有。macOS / Linux では各OSの設定ディレクトリを使用

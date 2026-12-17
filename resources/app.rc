@@ -4,8 +4,8 @@
 1 ICON "../assets/app-icon.ico"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,4,2,0
- PRODUCTVERSION 1,4,2,0
+ FILEVERSION 1,4,3,0
+ PRODUCTVERSION 1,4,3,0
  FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -18,12 +18,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "dekunocode"
             VALUE "FileDescription", "コード梱包くん (Project2Prompt)"
-            VALUE "FileVersion", "1.4.2.0"
+            VALUE "FileVersion", "1.4.3.0"
             VALUE "InternalName", "code-konpo-kun.exe"
             VALUE "LegalCopyright", "Copyright (c) 2026 dekunocode"
             VALUE "OriginalFilename", "code-konpo-kun.exe"
             VALUE "ProductName", "コード梱包くん"
-            VALUE "ProductVersion", "1.4.2.0"
+            VALUE "ProductVersion", "1.4.3.0"
         END
     END
     BLOCK "VarFileInfo"

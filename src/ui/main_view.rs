@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use gpui_kit::assets::IconName as AssetIconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
@@ -116,6 +117,8 @@ pub struct MainView {
 
     statistics: ProjectStatistics,
     status_message: String,
+    feedback_badge: Option<(&'static str, bool)>,
+    feedback_seq: u64,
 
     is_busy: bool,
     is_dialog_open: bool,
@@ -369,6 +372,8 @@ impl MainView {
             preview_word_wrap: false,
             statistics: ProjectStatistics::default(),
             status_message: "準備完了".to_string(),
+            feedback_badge: None,
+            feedback_seq: 0,
             is_busy: false,
             is_dialog_open: false,
             is_drag_over: false,
@@ -635,6 +640,7 @@ impl MainView {
         self.full_output_text.clear();
         self.output_parts.clear();
         self.selected_preview_part = None;
+        self.clear_feedback();
     }
 
     fn compute_split_parts(&self) -> Vec<String> {
@@ -1039,6 +1045,7 @@ impl MainView {
         let cancel = Arc::new(AtomicBool::new(false));
         self.cancel_flag = Some(Arc::clone(&cancel));
         self.is_busy = true;
+        self.clear_feedback();
         self.status_message = "プロンプトを生成しています...".to_string();
         cx.notify();
 
@@ -1109,7 +1116,7 @@ impl MainView {
             Some((part, total)) => format!("Part {part}/{total} をクリップボードへコピーしました"),
             None => "クリップボードへコピーしました".to_string(),
         };
-        cx.notify();
+        self.show_feedback("コピーしました", false, cx);
     }
 
     fn save_output(&mut self, cx: &mut Context<Self>) {
@@ -1169,6 +1176,12 @@ impl MainView {
                 .parent()
                 .map(|p| p.to_string_lossy().to_string());
 
+            let _ = this.update(cx, |view, cx| {
+                view.clear_feedback();
+                view.status_message = "保存中...".to_string();
+                cx.notify();
+            });
+
             let (tx, rx) = async_channel::bounded::<Result<String, String>>(1);
             std::thread::Builder::new()
                 .name("save-output".into())
@@ -1189,11 +1202,17 @@ impl MainView {
                         }
                         view.persist_settings_background();
                         view.status_message = msg;
+                        view.show_feedback("保存しました", false, cx);
                     }
-                    Ok(Err(err)) => view.status_message = err,
-                    Err(_) => view.status_message = "保存処理に失敗しました".to_string(),
+                    Ok(Err(err)) => {
+                        view.status_message = err;
+                        view.show_feedback("保存失敗", true, cx);
+                    }
+                    Err(_) => {
+                        view.status_message = "保存処理に失敗しました".to_string();
+                        view.show_feedback("保存失敗", true, cx);
+                    }
                 }
-                cx.notify();
             });
         })
         .detach();
@@ -1233,6 +1252,31 @@ impl MainView {
             self.rebuild_visible_files();
         }
         cx.notify();
+    }
+
+    fn clear_feedback(&mut self) {
+        self.feedback_seq = self.feedback_seq.wrapping_add(1);
+        self.feedback_badge = None;
+    }
+
+    fn show_feedback(&mut self, label: &'static str, is_error: bool, cx: &mut Context<Self>) {
+        self.feedback_seq = self.feedback_seq.wrapping_add(1);
+        let seq = self.feedback_seq;
+        self.feedback_badge = Some((label, is_error));
+        cx.notify();
+
+        if !is_error {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(Duration::from_secs(3)).await;
+                let _ = this.update(cx, |view, cx| {
+                    if view.feedback_seq == seq {
+                        view.feedback_badge = None;
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
     }
 
     fn cancel_operation(&mut self, cx: &mut Context<Self>) {
@@ -2944,7 +2988,7 @@ impl MainView {
             )
     }
 
-    fn render_footer(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_action_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let copy_label = match self.selected_preview_part {
             Some(idx) if self.has_generated_output && self.output_parts.len() > 1 => {
@@ -2956,9 +3000,9 @@ impl MainView {
         div()
             .flex_shrink_0()
             .px(px(14.0))
-            .py(px(9.0))
+            .py(px(8.0))
             .bg(theme.background)
-            .border_t_1()
+            .border_b_1()
             .border_color(theme.border)
             .flex()
             .items_center()
@@ -2990,15 +3034,36 @@ impl MainView {
                     .flex()
                     .items_center()
                     .gap(px(8.0))
-                    .when(self.is_busy, |this| {
+                    .when_some(self.feedback_badge, |this, (label, is_error)| {
+                        let (bg, fg) = if is_error {
+                            (rgba(0xC628281F), rgb(0xC62828))
+                        } else {
+                            (rgba(0x2E7D321F), rgb(0x2E7D32))
+                        };
+                        let icon = if is_error {
+                            Icon::new(AssetIconName::ShieldAlert)
+                        } else {
+                            Icon::new(IconName::CircleCheck)
+                        };
                         this.child(
-                            Button::new("btn-cancel")
-                                .ghost()
-                                .label("キャンセル")
-                                .tooltip("実行中の処理をキャンセルします (Esc)")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.cancel_operation(cx);
-                                })),
+                            div()
+                                .id("feedback-badge")
+                                .flex_shrink_0()
+                                .px(px(8.0))
+                                .py(px(2.5))
+                                .rounded(px(10.0))
+                                .bg(bg)
+                                .flex()
+                                .items_center()
+                                .gap(px(4.0))
+                                .child(icon.with_size(px(13.0)).text_color(fg))
+                                .child(
+                                    div()
+                                        .text_size(px(11.5))
+                                        .font_weight(gpui_kit::FontWeight::MEDIUM)
+                                        .text_color(fg)
+                                        .child(label),
+                                ),
                         )
                     })
                     .child(
@@ -3035,19 +3100,32 @@ impl MainView {
                                 this.save_output(cx);
                             })),
                     )
-                    .child(
-                        Button::new("btn-generate")
-                            .primary()
-                            .icon(Icon::new(AssetIconName::Package).with_size(px(15.0)))
-                            .label("生成")
-                            .tooltip(format!(
-                                "選択したファイルからプロンプトを生成します ({PRIMARY_MOD}Enter)"
-                            ))
-                            .disabled(!self.can_generate())
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.start_generate(cx);
-                            })),
-                    ),
+                    .when(self.is_busy, |this| {
+                        this.child(
+                            Button::new("btn-cancel")
+                                .ghost()
+                                .label("キャンセル")
+                                .tooltip("実行中の処理をキャンセルします (Esc)")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.cancel_operation(cx);
+                                })),
+                        )
+                    })
+                    .when(!self.is_busy, |this| {
+                        this.child(
+                            Button::new("btn-generate")
+                                .primary()
+                                .icon(Icon::new(AssetIconName::Package).with_size(px(15.0)))
+                                .label("生成")
+                                .tooltip(format!(
+                                    "選択したファイルからプロンプトを生成します ({PRIMARY_MOD}Enter)"
+                                ))
+                                .disabled(!self.can_generate())
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.start_generate(cx);
+                                })),
+                        )
+                    }),
             )
     }
 }
@@ -3116,6 +3194,7 @@ impl Render for MainView {
                 this.add_dropped_paths(paths.paths(), cx);
             }))
             .child(self.render_header(cx))
+            .child(self.render_action_bar(cx))
             .child(
                 div().flex_1().min_h_0().p(px(12.0)).child(
                     h_resizable("main-panes")
@@ -3141,7 +3220,6 @@ impl Render for MainView {
                 ),
             )
             .child(self.render_stats_bar(cx))
-            .child(self.render_footer(cx))
             .when(self.is_settings_open, |this| {
                 this.child(self.render_settings_overlay(cx))
             })
